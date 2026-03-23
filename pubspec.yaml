@@ -1,0 +1,75 @@
+name: meal_rescue
+description: "MealRescue - Connect food donors with NGOs to reduce food waste."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── Firebase ──────────────────────────────────────
+  firebase_core: ^3.12.1
+  firebase_auth: ^5.5.1
+  cloud_firestore: ^5.6.5
+  firebase_storage: ^12.4.10
+  google_sign_in: ^6.2.2
+
+  # ── Maps & Location (Phase 3) ────────────────────
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  geolocator: ^13.0.2
+  geocoding: ^3.0.0
+  permission_handler: ^11.3.1
+
+  # ── Notifications (Phase 4) ──────────────────────
+  firebase_messaging: ^15.2.4
+  flutter_local_notifications: ^18.0.1
+
+  # State management
+  flutter_riverpod: ^2.6.1
+
+  # Local storage for role persistence
+  shared_preferences: ^2.3.4
+
+  # Unique ID generation (kept for fallback)
+  uuid: ^4.5.1
+
+  # Date/time formatting
+  intl: ^0.19.0
+
+  # Material icons
+  cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  google_fonts: ^6.2.1
+  image_picker: ^1.2.1
+  flutter_image_compress: ^2.3.0
+  flutter_displaymode: ^0.7.0
+  url_launcher: ^6.3.2
+  flutter_svg: ^2.2.3
+  dio: ^5.9.2
+  gal: ^2.3.2
+  path_provider: ^2.1.5
+  share_plus: ^12.0.1
+  googleapis_auth: ^2.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_size: 21
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/service-account.json

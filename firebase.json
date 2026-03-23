@@ -1,0 +1,42 @@
+{
+    "firestore": {
+        "rules": "firestore.rules",
+        "indexes": "firestore.indexes.json"
+    },
+    "storage": {
+        "rules": "storage.rules"
+    },
+    "functions": [
+        {
+            "source": "functions",
+            "codebase": "default",
+            "ignore": [
+                "node_modules",
+                ".git",
+                "firebase-debug.log",
+                "firebase-debug.*.log",
+                "*.local"
+            ]
+        }
+    ],
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "mealrescue-8d8f1",
+                    "appId": "1:599906060728:android:8d1c7b923cee22342b674d",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "mealrescue-8d8f1",
+                    "configurations": {
+                        "android": "1:599906060728:android:8d1c7b923cee22342b674d",
+                        "web": "1:599906060728:web:fbd73ff2091c341e2b674d"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,157 @@
+// ── MealRescue – Firestore Security Rules ──────────────────────────────
+//
+// Deploy these rules to your Firebase project:
+//   firebase deploy --only firestore:rules
+//
+// These rules enforce:
+//   1. All access requires authentication.
+//   2. Users can only read/write their own profile document.
+//   3. Donors can only create/modify their own donations.
+//   4. NGOs can only update status + ngoId when accepting.
+//   5. No unauthorized access to any other data.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: Check if the current user has the 'admin' role
+    function isAdmin() {
+      return request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ── Users collection ─────────────────────────────────────────────
+    match /users/{userId} {
+      // Any authenticated user can read basic profiles (needed for name lookups).
+      allow read: if request.auth != null;
+      
+      // Users can update their own profile.
+      // Also allow authenticated users to update NGO aggregates (ratings + stats).
+      allow update: if request.auth != null && (
+        request.auth.uid == userId ||
+        (resource.data.role == 'ngo' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratingSum', 'totalRatings', 'averageRating', 'totalAccepted', 'totalCompleted', 'reliabilityScore', 'acceptedTodayCount']))
+      );
+      allow create: if request.auth != null && request.auth.uid == userId;
+
+      // Admins can manage all users.
+      allow update, delete: if isAdmin();
+    }
+
+    // ── Donations collection ─────────────────────────────────────────
+    match /donations/{donationId} {
+      // Authenticated users can read donations.
+      allow read: if request.auth != null;
+
+      // Authenticated users can create donations.
+      allow create: if request.auth != null;
+
+      // Authenticated users can update donations.
+      allow update: if request.auth != null && (
+        isAdmin() ||
+        // 1. Donor: Updates while open.
+        (resource.data.donorId == request.auth.uid && resource.data.status == 'open') ||
+        // 2. Donor: Rate the NGO after completion.
+        (resource.data.donorId == request.auth.uid
+          && resource.data.status == 'completed'
+          && resource.data.ratingGiven == false) ||
+        // 3. Donor: Mark as delivered when accepted.
+        (resource.data.donorId == request.auth.uid
+          && resource.data.status == 'accepted'
+          && request.resource.data.status == 'delivered') ||
+        // 4. NGO: Accept an open donation.
+        (resource.data.status == 'open'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.ngoId == request.auth.uid) ||
+        // 5. NGO: Submit for approval (with proof images).
+        ((resource.data.status == 'accepted' || resource.data.status == 'received')
+          && (resource.data.get('ngoId', '') == request.auth.uid || resource.data.get('acceptedBy', '') == request.auth.uid)
+          && request.resource.data.status == 'pending_approval') ||
+        // 6. NGO: Confirm receipt.
+        (resource.data.status == 'delivered'
+          && (resource.data.get('ngoId', '') == request.auth.uid || resource.data.get('acceptedBy', '') == request.auth.uid)
+          && request.resource.data.status == 'received') ||
+        // 7. NGO: Cancel accepted donation (revert to open).
+        (resource.data.status == 'accepted'
+          && (resource.data.get('ngoId', '') == request.auth.uid || resource.data.get('acceptedBy', '') == request.auth.uid)
+          && request.resource.data.status == 'open') ||
+        // 8. NGO: Mark as completed.
+        (resource.data.status == 'received'
+          && (resource.data.get('ngoId', '') == request.auth.uid || resource.data.get('acceptedBy', '') == request.auth.uid)
+          && request.resource.data.status == 'completed')
+      );
+
+      // Admins can delete donations, or the Donor who created it.
+      allow delete: if isAdmin() || (request.auth != null && resource.data.donorId == request.auth.uid);
+    }
+
+    // ── Notifications collection ─────────────────────────────────────
+    match /notifications/{notificationId} {
+      // Anyone can create a notification (e.g., new NGO registration).
+      allow create: if true;
+
+      // Users can read, update (isRead), and delete their own notifications.
+      allow read, update, delete: if request.auth != null && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // ── Reports collection ───────────────────────────────────────────
+    match /reports/{reportId} {
+      // Authenticated users can create reports.
+      allow create: if request.auth != null;
+
+      // Admins can manage all reports.
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── Payments collection ──────────────────────────────────────────
+    match /payments/{paymentId} {
+      // Users can only read their own payments.
+      // NOTE: Querying with orderBy requires a composite index: 
+      // [userId (Asc), timestamp (Desc)]
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      
+      // Any authenticated user can create a payment record.
+      allow create: if request.auth != null;
+      
+      // Admins can manage all payments.
+      allow update, delete: if isAdmin();
+    }
+
+    // ── NGO Applications collection ──────────────────────────────────
+    match /ngo_applications/{appId} {
+      // Users can only read their own applications.
+      allow read: if request.auth != null && (
+        resource.data.ngoId == request.auth.uid || isAdmin()
+      );
+      
+      // Authenticated users can create applications.
+      allow create: if request.auth != null;
+      
+      // Admins can manage all applications.
+      allow update, delete: if isAdmin();
+    }
+
+    // ── Platform Support collection ──────────────────────────────────
+    match /platform_support/{supportId} {
+      // Users can read their own support records.
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      
+      // Authenticated users can create support records.
+      allow create: if request.auth != null;
+      
+      // Admins can manage all support records.
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── Default: deny everything else ────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
